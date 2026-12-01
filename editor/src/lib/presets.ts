@@ -52,10 +52,10 @@ export const RSS_INSPIRATIONS: RssInspirationItem[] = [
     maxAgeDays: 7,
   },
   {
-    id: 'yahoo-finance',
-    nameZh: '雅虎财经',
-    nameEn: 'Yahoo Finance',
-    url: 'https://finance.yahoo.com/news/rssindex',
+    id: 'bloomberg-business',
+    nameZh: '彭博商业',
+    nameEn: 'Bloomberg Business',
+    url: 'https://www.bloomberg.com/feeds/business/news.rss',
     tagZh: '全球财经',
     tagEn: 'Finance',
     maxAgeDays: 1,
@@ -382,10 +382,10 @@ const BUILTIN_RSS_NAMES: Record<string, { zh: string; en: string; aliases: strin
     en: "Ruan Yi Feng's Blog",
     aliases: ['阮一峰的网络日志', "Ruan Yi Feng's Blog", 'Ruanyifeng Blog'],
   },
-  'yahoo-finance': {
-    zh: '雅虎财经',
-    en: 'Yahoo Finance',
-    aliases: ['雅虎财经', 'Yahoo Finance'],
+  'bloomberg-business': {
+    zh: '彭博商业',
+    en: 'Bloomberg Business',
+    aliases: ['彭博商业', 'Bloomberg Business'],
   },
 }
 

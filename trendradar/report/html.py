@@ -4443,15 +4443,8 @@ def render_html_content(
 
                 # 时间显示（格式化 ISO 时间）
                 if published_at:
-                    try:
-                        from datetime import datetime as dt
-                        if "T" in published_at:
-                            dt_obj = dt.fromisoformat(published_at.replace("Z", "+00:00"))
-                            time_display = dt_obj.strftime("%m-%d %H:%M")
-                        else:
-                            time_display = published_at
-                    except:
-                        time_display = published_at
+                    from trendradar.utils.publication_time import publication_display
+                    time_display = publication_display(item.get("published_at_raw") or published_at, item.get("published_timezone"))
 
                     standalone_html += f'<span class="time-info">{html_escape(time_display)}</span>'
 
@@ -4589,15 +4582,9 @@ def render_html_content(
                 url = title_data.get("url", "")
                 source_name = title_data.get("source_name", "")
                 time_display = title_data.get("time_display", "")
-                if not time_display and title_data.get("published_at"):
-                    pub = str(title_data.get("published_at"))
-                    try:
-                        if "T" in pub:
-                            time_display = datetime.fromisoformat(pub.replace("Z", "+00:00")).strftime("%m-%d %H:%M")
-                        else:
-                            time_display = pub
-                    except Exception:
-                        time_display = pub
+                if title_data.get("published_at"):
+                    from trendradar.utils.publication_time import publication_display
+                    time_display = publication_display(title_data.get("published_at_raw") or title_data["published_at"], title_data.get("published_timezone"))
 
                 snippet = (title_data.get("snippet") or "").strip()
                 is_new = bool(title_data.get("is_new", False))

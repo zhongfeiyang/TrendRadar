@@ -103,21 +103,13 @@ export function runHealthCheck(
       }
     }
 
-    // Primary SQLite storage must remain enabled
-    const sqliteEnabled = getInObject<boolean>(cfg, ['storage', 'formats', 'sqlite'], true)
-    if (sqliteEnabled === false) {
+    const configuredBackend = getInObject<string>(cfg, ['storage', 'backend'], 'postgres')
+    if (configuredBackend !== 'postgres') {
       issues.push({
-        id: 'sqlite-required',
-        severity: 'error',
-        section: 'storage',
-        file: 'config.yaml',
-        titleZh: '主存储 SQLite 被关闭 (storage.formats.sqlite = false)',
-        titleEn: 'Primary SQLite storage is disabled (storage.formats.sqlite = false)',
-        descZh: 'TrendRadar 依赖 SQLite 存储抓取记录、去重状态与历史数据，请保持开启。',
-        descEn: 'TrendRadar relies on SQLite for deduplication and history archiving. Keep it enabled.',
-        fixLabelZh: '立即恢复开启 SQLite',
-        fixLabelEn: 'Re-enable SQLite',
-        fixKey: 'enable_sqlite_format',
+        id: 'postgres-required', severity: 'error', section: 'storage', file: 'config.yaml',
+        titleZh: '存储后端必须为 PostgreSQL', titleEn: 'PostgreSQL storage required',
+        descZh: '设置 storage.backend 为 postgres。', descEn: 'Set storage.backend to postgres.',
+        fixLabelZh: '使用 PostgreSQL', fixLabelEn: 'Use PostgreSQL', fixKey: 'enable_postgres',
       })
     }
 
@@ -381,25 +373,6 @@ export function runHealthCheck(
         })
       }
 
-      const storageBackend = getInObject<string>(cfg, ['storage', 'backend'], 'auto')
-      const s3Ready = [
-        ['storage', 'remote', 'endpoint_url'],
-        ['storage', 'remote', 'bucket_name'],
-        ['storage', 'remote', 'access_key_id'],
-        ['storage', 'remote', 'secret_access_key'],
-      ].every((p) => String(getInObject(cfg, p, '') ?? '').trim().length > 0)
-      if (storageBackend === 'remote' && !s3Ready) {
-        issues.push({
-          id: 's3-incomplete',
-          severity: 'warning',
-          section: 'storage',
-          file: 'config.yaml',
-          titleZh: '远程存储已选 remote，但 S3 必填四项尚未配齐',
-          titleEn: 'Remote storage selected without complete S3 credentials',
-          descZh: '需填写 Endpoint、Bucket、Access Key、Secret Key（或通过 GitHub Secrets 注入）。',
-          descEn: 'Provide Endpoint, Bucket, Access Key, and Secret Key (or inject via GitHub Secrets).',
-        })
-      }
     }
 
     // Timeline active preset validation

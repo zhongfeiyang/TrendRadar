@@ -287,11 +287,6 @@ def show_config():
         "AI_PROVIDER",
         "AI_MODEL",
         "AI_BASE_URL",
-        # 远程存储配置
-        "S3_BUCKET_NAME",
-        "S3_ACCESS_KEY_ID",
-        "S3_ENDPOINT_URL",
-        "S3_REGION",
     ]
 
     for var in env_vars:
@@ -327,38 +322,6 @@ def show_files():
     if not output_dir.exists():
         print("  📭 输出目录不存在")
         return
-
-    # 新结构：扁平化目录
-    # - output/news/*.db
-    # - output/rss/*.db
-    # - output/txt/{date}/*.txt
-    # - output/html/{date}/*.html
-
-    # 检查 news 数据库
-    news_dir = output_dir / "news"
-    if news_dir.exists():
-        db_files = sorted(news_dir.glob("*.db"), key=lambda x: x.name, reverse=True)
-        if db_files:
-            print(f"  💾 热榜数据库 (news/): {len(db_files)} 个")
-            for db_file in db_files[:5]:
-                mtime = time.ctime(db_file.stat().st_mtime)
-                size_kb = db_file.stat().st_size // 1024
-                print(f"    📀 {db_file.name} ({size_kb}KB, {mtime.split()[3][:5]})")
-            if len(db_files) > 5:
-                print(f"    ... 还有 {len(db_files) - 5} 个")
-
-    # 检查 RSS 数据库
-    rss_dir = output_dir / "rss"
-    if rss_dir.exists():
-        db_files = sorted(rss_dir.glob("*.db"), key=lambda x: x.name, reverse=True)
-        if db_files:
-            print(f"  📰 RSS 数据库 (rss/): {len(db_files)} 个")
-            for db_file in db_files[:5]:
-                mtime = time.ctime(db_file.stat().st_mtime)
-                size_kb = db_file.stat().st_size // 1024
-                print(f"    📀 {db_file.name} ({size_kb}KB, {mtime.split()[3][:5]})")
-            if len(db_files) > 5:
-                print(f"    ... 还有 {len(db_files) - 5} 个")
 
     # 检查 TXT 快照目录
     txt_dir = output_dir / "txt"

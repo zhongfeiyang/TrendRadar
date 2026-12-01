@@ -86,6 +86,9 @@ class RSSItem:
     last_time: str = ""                 # 最后抓取时间
     count: int = 1                      # 抓取次数
 
+    published_at_raw: str = ""
+    published_timezone: str = ""
+
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
         return {
@@ -94,6 +97,8 @@ class RSSItem:
             "feed_name": self.feed_name,
             "url": self.url,
             "published_at": self.published_at,
+            "published_at_raw": self.published_at_raw,
+            "published_timezone": self.published_timezone,
             "summary": self.summary,
             "author": self.author,
             "crawl_time": self.crawl_time,
@@ -111,6 +116,8 @@ class RSSItem:
             feed_name=data.get("feed_name", ""),
             url=data.get("url", ""),
             published_at=data.get("published_at", ""),
+            published_at_raw=data.get("published_at_raw", ""),
+            published_timezone=data.get("published_timezone", ""),
             summary=data.get("summary", ""),
             author=data.get("author", ""),
             crawl_time=data.get("crawl_time", ""),
@@ -200,6 +207,9 @@ class SearchItem:
     last_time: str = ""                 # 最后抓取时间
     count: int = 1                      # 出现次数
 
+    published_at_raw: str = ""
+    published_timezone: str = ""
+
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
         return {
@@ -215,6 +225,8 @@ class SearchItem:
             "site_name": self.site_name,
             "site_icon": self.site_icon,
             "published_at": self.published_at,
+            "published_at_raw": self.published_at_raw,
+            "published_timezone": self.published_timezone,
             "score": self.score,
             "raw_score": self.raw_score,
             "authority": self.authority,
@@ -240,6 +252,8 @@ class SearchItem:
             site_name=data.get("site_name", ""),
             site_icon=data.get("site_icon", ""),
             published_at=data.get("published_at", ""),
+            published_at_raw=data.get("published_at_raw", ""),
+            published_timezone=data.get("published_timezone", ""),
             score=float(data.get("score", 0.0) or 0.0),
             raw_score=float(data.get("raw_score", 0.0) or 0.0),
             authority=int(data.get("authority", -1) if data.get("authority") is not None else -1),

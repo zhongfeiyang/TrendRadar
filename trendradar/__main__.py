@@ -635,6 +635,8 @@ class NewsAnalyzer:
                         "title": item.get("title", ""),
                         "url": item.get("url", ""),
                         "published_at": item.get("published_at", ""),
+                        "published_at_raw": item.get("published_at_raw", ""),
+                        "published_timezone": item.get("published_timezone", ""),
                         "author": item.get("author", ""),
                     })
 
@@ -1031,7 +1033,7 @@ class NewsAnalyzer:
             results, id_to_name, failed_ids, crawl_time, crawl_date
         )
 
-        # 保存到存储后端（SQLite）
+        # 保存到存储后端（PostgreSQL）
         if self.storage_manager.save_news_data(news_data):
             print(f"数据已保存到存储后端: {self.storage_manager.backend_name}")
 
@@ -1084,6 +1086,7 @@ class NewsAnalyzer:
                         max_age_days = None
 
                 feed = RSSFeedConfig(
+                    default_timezone=feed_config.get("default_timezone"),
                     id=feed_config.get("id", ""),
                     name=feed_config.get("name", ""),
                     url=feed_config.get("url", ""),
@@ -1373,6 +1376,8 @@ class NewsAnalyzer:
                     "feed_name": id_to_name.get(feed_id, feed_id),
                     "url": item.url,
                     "published_at": item.published_at,
+                    "published_at_raw": item.published_at_raw,
+                    "published_timezone": item.published_timezone,
                     "summary": item.summary,
                     "author": item.author,
                 })
@@ -1653,6 +1658,8 @@ class NewsAnalyzer:
                         "site_icon": it.site_icon,
                         "time_display": time_display,
                         "published_at": it.published_at,
+                        "published_at_raw": it.published_at_raw,
+                        "published_timezone": it.published_timezone,
                         "snippet": it.snippet,
                         "summary": it.summary,
                         "content": it.content,

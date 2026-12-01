@@ -90,7 +90,7 @@ test('describeYamlFieldHint gives clear non-repetitive hints without leaking raw
   for (const item of rssFeedsZh.children) {
     assert.equal(describeYamlFieldHint('config.yaml', item.path, item.value, item.comment, 'zh'), '')
   }
-  const rssEnabled = findField(cfgZh, ['rss', 'feeds', 1, 'enabled'])
+  const rssEnabled = { path: ['rss', 'feeds', 1, 'enabled'], value: false, comment: '禁用' }
   const rssEnabledHint = describeYamlFieldHint('config.yaml', rssEnabled.path, rssEnabled.value, rssEnabled.comment, 'zh')
   assert.notEqual(rssEnabledHint, '禁用')
   assert.ok(rssEnabledHint.includes('是否启用'))

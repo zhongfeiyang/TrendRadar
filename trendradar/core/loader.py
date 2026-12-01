@@ -478,20 +478,14 @@ def _load_storage_config(config_data: Dict) -> Dict:
     storage = config_data.get("storage", {})
     formats = storage.get("formats", {})
     local = storage.get("local", {})
-    remote = storage.get("remote", {})
-    pull = storage.get("pull", {})
 
     txt_enabled_env = _get_env_bool("STORAGE_TXT_ENABLED")
     html_enabled_env = _get_env_bool("STORAGE_HTML_ENABLED")
-    pull_enabled_env = _get_env_bool("PULL_ENABLED")
     local_retention_env = _get_env_int_or_none("LOCAL_RETENTION_DAYS")
-    remote_retention_env = _get_env_int_or_none("REMOTE_RETENTION_DAYS")
-    pull_days_env = _get_env_int_or_none("PULL_DAYS")
 
     return {
-        "BACKEND": _get_env_str("STORAGE_BACKEND") or storage.get("backend", "auto"),
+        "BACKEND": _get_env_str("STORAGE_BACKEND") or storage.get("backend", "postgres"),
         "FORMATS": {
-            "SQLITE": formats.get("sqlite", True),
             "TXT": txt_enabled_env if txt_enabled_env is not None else formats.get("txt", True),
             "HTML": html_enabled_env if html_enabled_env is not None else formats.get("html", True),
         },
@@ -499,18 +493,7 @@ def _load_storage_config(config_data: Dict) -> Dict:
             "DATA_DIR": local.get("data_dir", "output"),
             "RETENTION_DAYS": local_retention_env if local_retention_env is not None else local.get("retention_days", 0),
         },
-        "REMOTE": {
-            "ENDPOINT_URL": _get_env_str("S3_ENDPOINT_URL") or remote.get("endpoint_url", ""),
-            "BUCKET_NAME": _get_env_str("S3_BUCKET_NAME") or remote.get("bucket_name", ""),
-            "ACCESS_KEY_ID": _get_env_str("S3_ACCESS_KEY_ID") or remote.get("access_key_id", ""),
-            "SECRET_ACCESS_KEY": _get_env_str("S3_SECRET_ACCESS_KEY") or remote.get("secret_access_key", ""),
-            "REGION": _get_env_str("S3_REGION") or remote.get("region", ""),
-            "RETENTION_DAYS": remote_retention_env if remote_retention_env is not None else remote.get("retention_days", 0),
-        },
-        "PULL": {
-            "ENABLED": pull_enabled_env if pull_enabled_env is not None else pull.get("enabled", False),
-            "DAYS": pull_days_env if pull_days_env is not None else pull.get("days", 7),
-        },
+
     }
 
 

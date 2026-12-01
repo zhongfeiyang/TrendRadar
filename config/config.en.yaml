@@ -138,9 +138,9 @@ rss:
       enabled: false                  # Disabled
       # max_age_days: 3               # Example: push articles within 3 days (slower-updating blogs)
 
-    - id: "yahoo-finance"
-      name: "Yahoo Finance"
-      url: "https://finance.yahoo.com/news/rssindex"
+    - id: "bloomberg-business"
+      name: "Bloomberg Business"
+      url: "https://www.bloomberg.com/feeds/business/news.rss"
 
     # Custom feed example
     # - id: "custom-feed"
@@ -352,15 +352,8 @@ notification:
 # 7. Storage
 # ===============================================================
 storage:
-  # Storage backend selection
-  # - auto: auto-select (uses remote when running in GitHub Actions with remote storage, otherwise local)
-  # - local: local SQLite + TXT/HTML files
-  # - remote: remote cloud storage (S3-compatible, supports R2/OSS/COS, etc.)
-  backend: "auto"
-
-  # Data format options
+  backend: postgres
   formats:
-    sqlite: true                      # Primary storage (must stay true; do not disable)
     txt: false                        # Generate TXT snapshots (true=generate, false=skip)
     html: true                        # Generate HTML reports (true=generate, false=skip)
                                       # ⚠️ Must be true for email pushes or to view the web report
@@ -369,27 +362,6 @@ storage:
   local:
     data_dir: "output"                # Data directory
     retention_days: 0                 # Retention days (0=keep forever)
-
-  # Remote storage configuration (S3-compatible)
-  # Supports: Cloudflare R2, Alibaba Cloud OSS, Tencent Cloud COS, AWS S3, MinIO, etc.
-  # Recommended to put sensitive info in GitHub Secrets or environment variables
-  remote:
-    retention_days: 0                 # Retention days (0=keep forever)
-
-    # S3-compatible config (or use env vars S3_ENDPOINT_URL, etc.)
-    endpoint_url: ""                  # Service endpoint
-                                      # Cloudflare R2: https://<account_id>.r2.cloudflarestorage.com
-                                      # Alibaba Cloud OSS: https://oss-cn-hangzhou.aliyuncs.com
-                                      # Tencent Cloud COS: https://cos.ap-guangzhou.myqcloud.com
-    bucket_name: ""                   # Bucket name
-    access_key_id: ""                 # Access key ID
-    secret_access_key: ""             # Secret access key
-    region: ""                        # Region (optional; required by some providers)
-
-  # Data pull (sync from remote to local, for MCP Server, etc.)
-  pull:
-    enabled: false                    # Enable auto-pull on startup (true=on, false=off)
-    days: 7                           # Pull the last N days of data
 
 
 # ===============================================================

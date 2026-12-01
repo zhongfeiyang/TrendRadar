@@ -25,6 +25,7 @@ class RSSFeedConfig:
     url: str                    # RSS URL
     max_items: int = 0          # 最大条目数（0=不限制）
     enabled: bool = True        # 是否启用
+    default_timezone: Optional[str] = None
     max_age_days: Optional[int] = None  # 文章最大年龄（天），覆盖全局设置；None=使用全局，0=禁用过滤
 
 
@@ -137,6 +138,8 @@ class RSSFetcher:
                     url=parsed.url,
                     guid=parsed.guid or "",
                     published_at=parsed.published_at or "",
+                    published_at_raw=parsed.published_at_raw or "",
+                    published_timezone=feed.default_timezone or "",
                     summary=parsed.summary or "",
                     author=parsed.author or "",
                     crawl_time=crawl_time,
@@ -261,6 +264,7 @@ class RSSFetcher:
                     max_age_days = None
 
             feed = RSSFeedConfig(
+                default_timezone=feed_config.get("default_timezone"),
                 id=feed_config.get("id", ""),
                 name=feed_config.get("name", ""),
                 url=feed_config.get("url", ""),

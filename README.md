@@ -1,5 +1,7 @@
 <div align="center" id="trendradar">
 
+本开发分支使用 PostgreSQL。启动前配置数据库连接，部署和测试方法见 [PostgreSQL 表结构与运行说明](docs/postgresql-schema-design.md#运行和测试)。
+
 <a href="https://github.com/sansan0/TrendRadar" title="TrendRadar">
   <img src="/_image/banner.webp" alt="TrendRadar Banner" width="80%">
 </a>
@@ -1198,17 +1200,12 @@ ai_translation:
 
 > 💡 本地打开网页版保留完整交互；发往邮箱时自动净化为高兼容静态版，互不干扰
 
-### **灵活存储架构**（v4.0.0 重大更新）
+### PostgreSQL 存储
 
-**多存储后端支持**：
-- **远程云存储**：GitHub Actions 环境默认，支持 S3 兼容协议（R2/OSS/COS 等），数据存储在云端，不污染仓库
-- **本地 SQLite 数据库**：Docker/本地环境默认，数据完全可控
-- **自动后端选择**：根据运行环境智能切换存储方式
-
-> 💡 详细说明见 [数据保存在哪里？](#11-数据保存在哪里)
+采集、AI 筛选、报告和 MCP 共用 PostgreSQL，热榜、RSS 和搜索结果按业务日期查询。TXT 快照和 HTML 报告写入输出目录。
 
 ### **多端部署**
-- **GitHub Actions**：定时自动爬取 + 远程云存储（需签到续期）
+- **GitHub Actions**：定时自动爬取并写入 PostgreSQL（需签到续期）
 - **Docker 部署**：支持多架构容器化运行，数据本地存储
 - **本地运行**：Windows/Mac/Linux 直接运行
 
@@ -2040,7 +2037,7 @@ GitHub Pages 在国内访问较慢，[Cloudflare Pages](https://pages.cloudflare
 
    <br>
 
-### 5️⃣ 第五步：远程云存储 & 签到配置
+### 5️⃣ 第五步：PostgreSQL 与签到配置
 
    **v4.0.0 重要变更**：引入「活跃度检测」机制，GitHub Actions 需定期签到以维持运行。
 
@@ -2053,74 +2050,7 @@ GitHub Pages 在国内访问较慢，[Cloudflare Pages](https://pages.cloudflare
 
    ---
 
-   **关于远程云存储配置（请根据部署方式选择）：**
-
-   - **GitHub Actions 用户**：
-     - **现状**：Actions 每次运行都是全新环境，不保存文件。如果不配置云存储，项目将运行在**轻量模式**（无增量推送、无历史追踪）。
-     - **建议**：配置远程云存储以获得完整体验。
-
-   - **Docker / 本地用户**：
-     - **现状**：数据默认保存在本地硬盘。
-     - **建议**：云存储为可选项，可作为异地备份。
-
-   <details>
-   <summary>👉 点击展开：<strong>远程云存储配置教程（以 Cloudflare R2 为例）</strong></summary>
-   <br>
-
-   **⚠️ 前置条件（重要）：**
-
-   根据 Cloudflare 平台规则，开通 R2 需绑定支付方式。
-
-   * **目的**：仅作身份验证（Verify Only），**不产生扣费**。
-   * **支付**：支持双币信用卡或国区 PayPal。
-   * **用量**：R2 的免费额度（10GB存储/月）足以覆盖本项目日常运行，无需担心付费。
-
-   ---
-
-   **GitHub Secret 配置（需添加 4 项）：**
-
-   | Name（名称） | Secret（值）说明 |
-   |-------------|-----------------|
-   | `S3_BUCKET_NAME` | 存储桶名称（如 `trendradar-data`） |
-   | `S3_ACCESS_KEY_ID` | 访问密钥 ID（Access Key ID） |
-   | `S3_SECRET_ACCESS_KEY` | 访问密钥（Secret Access Key） |
-   | `S3_ENDPOINT_URL` | S3 API 端点（如 R2：`https://<account-id>.r2.cloudflarestorage.com`） |
-
-   **可选配置：**
-
-   | Name（名称） | Secret（值）说明 |
-   |-------------|-----------------|
-   | `S3_REGION` | 区域（默认 `auto`，部分服务商可能需要指定） |
-
-   > 💡 **更多存储配置选项**：参见 [数据保存在哪里？](#11-数据保存在哪里)
-
-   <br>
-
-   **详细操作步骤（获取凭据）：**
-
-   1. **进入 R2 概览**：
-      - 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)。
-      - 在左侧侧边栏找到并点击 `R2对象存储`。
-
-   2. **创建存储桶**：
-      - 点击`概述`
-      - 点击右上角的 `创建存储桶` (Create bucket)。
-      - 输入名称（例如 `trendradar-data`），点击 `创建存储桶`。
-
-   3. **创建 API 令牌**：
-      - 回到 **概述**页面。
-      - 点击**右下角** `Account Details `找到并点击 `Manage` (Manage R2 API Tokens)。
-      - 同时你会看到 `S3 API`：`https://<account-id>.r2.cloudflarestorage.com`(这就是 S3_ENDPOINT_URL)
-      - 点击 `创建 Account APl 令牌` 。
-      - **⚠️ 关键设置**：
-        - **令牌名称**：随意填写（如 `github-action-write`）。
-        - **权限**：选择 `管理员读和写` 。
-        - **指定存储桶**：为了安全，建议选择 `仅适用于指定存储桶` 并选中你的桶（如 `trendradar-data`）。
-      - 点击 `创建 API 令牌`，**立即复制** 显示的 `Access Key ID` 和 `Secret Access Key`（只显示一次！）。
-
-   </details>
-
-   <br>
+   在仓库的 Actions secrets 中设置 `DATABASE_URL`，指向 runner 能访问的 PostgreSQL 实例，预先执行 [建表脚本](docs/postgresql-schema.sql)。工作流使用 `radar` schema。
 
 ### 6️⃣ 第六步：开启 AI 分析推送
 
@@ -3421,44 +3351,7 @@ TELEGRAM_CHAT_ID=userA;userB
 <summary>👉 点击展开：<strong>选择数据存储位置</strong></summary>
 <br>
 
-#### 数据会存在哪里？
-
-系统会自动帮你选择最合适的地方，你通常不需要操心：
-
-| 你的运行环境 | 数据存在哪 | 说明 |
-|-------------|-----------|------|
-| **Docker / 本地运行** | **本地硬盘** | 存在项目目录下的 `output/` 文件夹里，随时可以查看。 |
-| **GitHub Actions** | **云端存储** | 因为 GitHub Actions 运行完就会销毁环境，所以必须配置云存储（例如 Cloudflare R2）。 |
-
-#### 怎么配置云存储？(GitHub Actions 用户必看)
-
-如果你是用 GitHub Actions 运行，你需要一个"云端硬盘"来存数据。例如使用 Cloudflare R2（因为有免费额度）。
-
-**在 GitHub Secrets 里添加这 5 个变量：**
-
-| 变量名 | 填什么 |
-|-------|-------|
-| `STORAGE_BACKEND` | `remote` |
-| `S3_BUCKET_NAME` | 你的存储桶名字 |
-| `S3_ACCESS_KEY_ID` | 你的 Access Key |
-| `S3_SECRET_ACCESS_KEY` | 你的 Secret Key |
-| `S3_ENDPOINT_URL` | 你的 R2 接口地址 |
-
-> 💡 **详细教程**：怎么申请 R2？请看 [快速开始 - 远程存储配置](#-快速开始)
-
-#### 数据会保存多久？
-
-默认情况下，我们不会自动删除你的数据。但如果你觉得数据太多占空间，可以设置"自动清理"。
-
-**配置位置**：`config/config.yaml`
-
-```yaml
-storage:
-  local:
-    retention_days: 30    # 本地数据只保留 30 天 (0 表示永久)
-  remote:
-    retention_days: 30    # 云端数据只保留 30 天
-```
+采集器和 MCP 读取同一 `DATABASE_URL`，默认使用 `radar` schema。业务数据保存在 PostgreSQL；本地 `output/` 用于报告和快照。默认永久保留，可通过 `storage.local.retention_days` 设置清理天数。部署与测试详见 [PostgreSQL 运行说明](docs/postgresql-schema-design.md#运行和测试)。
 
 #### 推送时间不对？(时区设置)
 

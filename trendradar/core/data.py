@@ -17,7 +17,7 @@ def read_all_today_titles_from_storage(
     current_platform_ids: Optional[List[str]] = None,
 ) -> Tuple[Dict, Dict, Dict]:
     """
-    从存储后端读取当天所有标题（SQLite 数据）
+    从存储后端读取当天所有标题（PostgreSQL 数据）
 
     Args:
         storage_manager: 存储管理器实例

@@ -1,3 +1,4 @@
+import pytest
 # coding=utf-8
 """联网搜索（Web Search）端到端与单元测试套件"""
 
@@ -12,7 +13,7 @@ from unittest.mock import MagicMock, patch
 from trendradar.core.loader import load_config
 from trendradar.core.scheduler import Scheduler
 from trendradar.storage.base import SearchData, SearchItem
-from trendradar.storage.local import LocalStorageBackend
+from trendradar.storage.postgres import PostgresStorageBackend
 
 
 class QueryParserTests(unittest.TestCase):
@@ -276,11 +277,12 @@ class DeepSeekProviderAndFunnelTests(unittest.TestCase):
         # 过滤后剩余 3 条（0.85, 0.78, 0.60），截断 max_items=2 只留前两条高分
         self.assertEqual([x.title for x in kept], ["高分权威新政策", "第二条高分新政策"])
 
+    @pytest.mark.usefixtures("postgres_schema")
     def test_query_rewriter_smart_mode_and_cache(self):
         from trendradar.crawler.search.query_rewriter import SearchQueryRewriter
 
         with tempfile.TemporaryDirectory() as tmp:
-            backend = LocalStorageBackend(data_dir=tmp)
+            backend = PostgresStorageBackend(data_dir=tmp)
             rewriter = SearchQueryRewriter(
                 ai_config={"MODEL": "deepseek/deepseek-v4-flash", "API_KEY": "sk-test"},
                 storage_manager=backend,
@@ -319,11 +321,12 @@ class DeepSeekProviderAndFunnelTests(unittest.TestCase):
 
 
 class StorageAndDedupTests(unittest.TestCase):
-    """联网搜索 SQLite 存储与跨天去重测试"""
+    """联网搜索 PostgreSQL 存储与跨天去重测试"""
 
+    @pytest.mark.usefixtures("postgres_schema")
     def test_save_load_and_cross_day_dedup(self):
         with tempfile.TemporaryDirectory() as tmp:
-            backend = LocalStorageBackend(data_dir=tmp)
+            backend = PostgresStorageBackend(data_dir=tmp)
             day1_data = SearchData(
                 date="2026-11-20",
                 crawl_time="09-00",
@@ -741,6 +744,7 @@ class ReportNotificationAndAIIntegrationTests(unittest.TestCase):
 class MCPWebSearchTests(unittest.TestCase):
     """MCP Server 联网搜索历史查询、实时搜索与 DeepSeek Fetch 测试"""
 
+    @pytest.mark.usefixtures("postgres_schema")
     def test_mcp_data_service_and_tools_for_web_search(self):
         from mcp_server.services.data_service import DataService
         from mcp_server.tools.data_query import DataQueryTools
@@ -758,7 +762,7 @@ class MCPWebSearchTests(unittest.TestCase):
             )
 
             today = datetime.now().strftime("%Y-%m-%d")
-            backend = LocalStorageBackend(data_dir=str(root / "output"))
+            backend = PostgresStorageBackend(data_dir=str(root / "output"))
             backend.save_search_data(
                 SearchData(
                     date=today,
@@ -901,6 +905,7 @@ class MCPWebSearchTests(unittest.TestCase):
 class EndToEndAndCLITests(unittest.TestCase):
     """纯联网搜索端到端流程与 CLI 体检/状态测试"""
 
+    @pytest.mark.usefixtures("postgres_schema")
     def test_pure_web_search_runs_without_hotlist_or_rss(self):
         from trendradar.__main__ import NewsAnalyzer
 
@@ -959,9 +964,8 @@ class EndToEndAndCLITests(unittest.TestCase):
                             "notification:",
                             "  enabled: false",
                             "storage:",
-                            "  backend: local",
+                            "  backend: postgres",
                             "  formats:",
-                            "    sqlite: true",
                             "    txt: false",
                             "    html: true",
                             "  local:",
@@ -1002,8 +1006,7 @@ class EndToEndAndCLITests(unittest.TestCase):
                 self.assertIn("低空经济政策", html_text)
                 self.assertIn("国家发改委发布低空经济高质量发展指导意见", html_text)
 
-                today_db = Path(tmp) / "output" / "search" / f"{datetime.now().strftime('%Y-%m-%d')}.db"
-                self.assertTrue(today_db.exists(), "应持久化到 output/search/{date}.db")
+                self.assertEqual(PostgresStorageBackend().get_search_data().get_total_count(), 1)
             finally:
                 os.chdir(old_cwd)
 

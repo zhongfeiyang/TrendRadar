@@ -30,6 +30,7 @@ class ParsedRSSItem:
     summary: Optional[str] = None
     author: Optional[str] = None
     guid: Optional[str] = None
+    published_at_raw: Optional[str] = None
 
 
 class RSSParser:
@@ -172,6 +173,7 @@ class RSSParser:
             title=title,
             url=url,
             published_at=published_at,
+            published_at_raw=date_str,
             summary=summary or None,
             author=author,
             guid=guid,
@@ -252,6 +254,7 @@ class RSSParser:
             title=title,
             url=url,
             published_at=published_at,
+            published_at_raw=entry.get("published") or entry.get("updated"),
             summary=summary,
             author=author,
             guid=guid,

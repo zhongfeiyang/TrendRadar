@@ -185,9 +185,9 @@ class SystemManagementTools:
         if save_success:
             if save_to_local:
                 result["saved_files"] = saved_files
-                result["note"] = "数据已保存到 SQLite 数据库及 output 文件夹"
+                result["note"] = "数据已保存到 PostgreSQL 数据库及 output 文件夹"
             else:
-                result["note"] = "数据已保存到 SQLite 数据库 (仅内存中返回结果，未生成TXT快照)"
+                result["note"] = "数据已保存到 PostgreSQL 数据库 (仅内存中返回结果，未生成TXT快照)"
         else:
             result["saved_to_local"] = False
             result["save_error"] = save_error_msg
@@ -212,7 +212,7 @@ class SystemManagementTools:
         """
         try:
             from trendradar.crawler.fetcher import DataFetcher
-            from trendradar.storage.local import LocalStorageBackend
+            from trendradar.storage.postgres import PostgresStorageBackend
             from trendradar.storage.base import convert_crawl_results_to_news_data
             from trendradar.utils.time import get_configured_time, format_date_folder, format_time_filename
             from ..services.cache_service import get_cache
@@ -259,7 +259,7 @@ class SystemManagementTools:
                 failed_ids=failed_ids, crawl_time=crawl_time_str, crawl_date=crawl_date
             )
 
-            storage = LocalStorageBackend(
+            storage = PostgresStorageBackend(
                 data_dir=str(self.project_root / "output"),
                 enable_txt=True, enable_html=True, timezone=timezone
             )

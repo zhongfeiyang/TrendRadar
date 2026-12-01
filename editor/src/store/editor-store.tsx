@@ -1410,9 +1410,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       } else if (fixKey === 'enable_html_format') {
         patchConfigValues([{ path: ['storage', 'formats', 'html'], value: true }])
         notify(tr(lang, '已开启 HTML 报告生成', 'Enabled HTML report output'), 'success')
-      } else if (fixKey === 'enable_sqlite_format') {
-        patchConfigValues([{ path: ['storage', 'formats', 'sqlite'], value: true }])
-        notify(tr(lang, '已恢复开启 SQLite 主数据库', 'Re-enabled primary SQLite storage'), 'success')
+      } else if (fixKey === 'enable_postgres') {
+        patchConfigValues([{ path: ['storage', 'backend'], value: 'postgres' }])
+        notify(tr(lang, '已恢复开启 PostgreSQL 主数据库', 'Selected PostgreSQL'), 'success')
       } else if (fixKey === 'disable_proxies') {
         patchConfigValues([
           { path: ['advanced', 'crawler', 'use_proxy'], value: false },

@@ -361,6 +361,8 @@ def render_rss_html_content(
                         <div class="rss-meta">"""
 
             if published_at:
+                from trendradar.utils.publication_time import publication_display
+                published_at = publication_display(item.get("published_at_raw") or published_at, item.get("published_timezone"))
                 html += f'<span class="rss-time">{html_escape(published_at)}</span>'
 
             if author:

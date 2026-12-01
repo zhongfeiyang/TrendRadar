@@ -207,7 +207,7 @@ test('exporter keeps non-sensitive addresses readable in UI while sanitizing sec
     { path: ['storage', 'remote', 'secret_access_key'], value: 'r2-secret-key' },
     { path: ['web_search', 'provider'], value: 'custom_search' },
     { path: ['web_search', 'providers', 'custom_search', 'api_key'], value: 'ws-custom-secret' },
-    { path: ['storage', 'formats', 'sqlite'], value: false },
+    { path: ['storage', 'backend'], value: 'local' },
   ])
 
   assert.equal(isSensitiveField('config.yaml', ['notification', 'channels', 'email', 'from']), false)
@@ -224,7 +224,7 @@ test('exporter keeps non-sensitive addresses readable in UI while sanitizing sec
 
   const issues = runHealthCheck({ ...files, 'config.yaml': mutated }, 'github_actions')
   const ids = new Set(issues.map((i) => i.id))
-  assert.ok(ids.has('sqlite-required'))
+  assert.ok(ids.has('postgres-required'))
   assert.ok(ids.has('email-incomplete'))
   assert.ok(ids.has('gha-secrets-in-yaml'))
 })

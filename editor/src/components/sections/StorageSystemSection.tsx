@@ -1,17 +1,9 @@
 import * as React from 'react'
 import {
   Bug,
-  Check,
-  Cloud,
-  CloudDownload,
-  Cpu,
-  Database,
   FileCode2,
   FileText,
   Globe2,
-  HardDrive,
-  HelpCircle,
-  Lock,
   RotateCcw,
   ShieldAlert,
   Wrench,
@@ -21,16 +13,12 @@ import {
   Button,
   Callout,
   Card,
-  Collapsible,
-  CollapsibleContent,
-  InfoTooltip,
   Input,
   SelectField,
   Switch,
 } from '@/components/ui/primitives'
 import {
   AdvancedCollapsible,
-  SecretInput,
   SectionShell,
   SettingRow,
 } from '@/components/shared/SharedControls'
@@ -39,8 +27,6 @@ import { COMMON_TIMEZONES } from '@/lib/presets'
 import { cn } from '@/lib/utils'
 import { getInObject } from '@/lib/yaml-doc'
 import { useEditor } from '@/store/editor-store'
-
-type StorageBackend = 'auto' | 'local' | 'remote'
 
 const DEFAULT_VERSION_URLS = {
   version_check_url:
@@ -61,45 +47,6 @@ const DEFAULT_BATCH_SIZES = {
 
 const DEFAULT_FEISHU_SEPARATOR = '━━━━━━━━━━━━━━━━'
 
-interface S3ProviderPreset {
-  id: string
-  labelZh: string
-  labelEn: string
-  endpoint: string
-  region: string
-}
-
-const S3_PROVIDERS: S3ProviderPreset[] = [
-  {
-    id: 'r2',
-    labelZh: 'Cloudflare R2',
-    labelEn: 'Cloudflare R2',
-    endpoint: 'https://<account_id>.r2.cloudflarestorage.com',
-    region: 'auto',
-  },
-  {
-    id: 'oss',
-    labelZh: '阿里云 OSS',
-    labelEn: 'Alibaba Cloud OSS',
-    endpoint: 'https://oss-cn-hangzhou.aliyuncs.com',
-    region: 'oss-cn-hangzhou',
-  },
-  {
-    id: 'cos',
-    labelZh: '腾讯云 COS',
-    labelEn: 'Tencent Cloud COS',
-    endpoint: 'https://cos.ap-guangzhou.myqcloud.com',
-    region: 'ap-guangzhou',
-  },
-  {
-    id: 'aws',
-    labelZh: 'AWS S3',
-    labelEn: 'AWS S3',
-    endpoint: 'https://s3.us-east-1.amazonaws.com',
-    region: 'us-east-1',
-  },
-]
-
 export function StorageSystemSection() {
   const { configData, setConfigValue, patchConfigValues, notify, visualFocusTarget } = useEditor()
   const t = useT()
@@ -117,8 +64,6 @@ export function StorageSystemSection() {
   }, [isPresetTz, timezone])
 
   // Card 2: Storage
-  const backend = getInObject<StorageBackend>(configData, ['storage', 'backend'], 'auto')
-  const formatSqlite = getInObject<boolean>(configData, ['storage', 'formats', 'sqlite'], true)
   const formatHtml = getInObject<boolean>(configData, ['storage', 'formats', 'html'], true)
   const formatTxt = getInObject<boolean>(configData, ['storage', 'formats', 'txt'], false)
   const localDataDir = String(getInObject(configData, ['storage', 'local', 'data_dir'], 'output') ?? '')
@@ -126,27 +71,6 @@ export function StorageSystemSection() {
     getInObject<number>(configData, ['storage', 'local', 'retention_days'], 0),
   )
 
-  const remoteEndpoint = String(
-    getInObject(configData, ['storage', 'remote', 'endpoint_url'], '') ?? '',
-  )
-  const remoteBucket = String(
-    getInObject(configData, ['storage', 'remote', 'bucket_name'], '') ?? '',
-  )
-  const remoteAccessKey = String(
-    getInObject(configData, ['storage', 'remote', 'access_key_id'], '') ?? '',
-  )
-  const remoteSecretKey = String(
-    getInObject(configData, ['storage', 'remote', 'secret_access_key'], '') ?? '',
-  )
-  const remoteRegion = String(getInObject(configData, ['storage', 'remote', 'region'], '') ?? '')
-  const remoteRetention = Number(
-    getInObject<number>(configData, ['storage', 'remote', 'retention_days'], 0),
-  )
-
-  const pullEnabled = getInObject<boolean>(configData, ['storage', 'pull', 'enabled'], false)
-  const pullDays = Number(getInObject<number>(configData, ['storage', 'pull', 'days'], 7))
-
-  // Email linkage
   const emailFrom = String(
     getInObject(configData, ['notification', 'channels', 'email', 'from'], '') ?? '',
   ).trim()
@@ -155,14 +79,6 @@ export function StorageSystemSection() {
   ).trim()
   const emailConfigured = Boolean(emailFrom || emailTo)
 
-  const remoteConfiguredFields =
-    [remoteEndpoint, remoteBucket, remoteAccessKey, remoteSecretKey, remoteRegion].filter(
-      (x) => x.trim().length > 0,
-    ).length +
-    (remoteRetention > 0 ? 1 : 0) +
-    (pullEnabled ? 1 : 0)
-
-  // Bottom Advanced: Developer & System Ops
   const debugMode = getInObject<boolean>(configData, ['advanced', 'debug'], false)
   const maxAccountsPerChannel = Number(
     getInObject<number>(configData, ['advanced', 'max_accounts_per_channel'], 3),
@@ -223,17 +139,6 @@ export function StorageSystemSection() {
     (configsVersionCheckUrl !== DEFAULT_VERSION_URLS.configs_version_check_url ? 1 : 0) +
     (mcpVersionCheckUrl !== DEFAULT_VERSION_URLS.mcp_version_check_url ? 1 : 0)
 
-  const handleApplyS3Provider = (preset: S3ProviderPreset) => {
-    patchConfigValues([
-      { path: ['storage', 'remote', 'endpoint_url'], value: preset.endpoint },
-      { path: ['storage', 'remote', 'region'], value: preset.region },
-    ])
-    notify(
-      t('已填入 {v0} 端点示例，请按需替换占位符与密钥', 'Filled {v1} endpoint template — replace placeholders with your details', { v0: preset.labelZh, v1: preset.labelEn }),
-      'success',
-    )
-  }
-
   const handleResetAdvanced = () => {
     patchConfigValues([
       { path: ['advanced', 'debug'], value: false },
@@ -258,245 +163,14 @@ export function StorageSystemSection() {
     notify(t('已恢复系统运维参数默认值', 'Reset system tuning options to defaults'), 'success')
   }
 
-  const backendOptions: Array<{
-    value: StorageBackend
-    icon: React.ReactNode
-    titleZh: string
-    titleEn: string
-    tagZh: string
-    tagEn: string
-    descZh: string
-    descEn: string
-  }> = [
-    {
-      value: 'auto',
-      icon: <Cpu className="h-4 w-4" />,
-      titleZh: '自动判断',
-      titleEn: 'Auto Detect',
-      tagZh: '推荐',
-      tagEn: 'Recommended',
-      descZh: '云端有配置走 S3，否则自动落盘本地。',
-      descEn: 'Uses S3 on Actions when configured; local otherwise.',
-    },
-    {
-      value: 'local',
-      icon: <HardDrive className="h-4 w-4" />,
-      titleZh: '纯本地存储',
-      titleEn: 'Local Storage',
-      tagZh: 'SQLite + 报告',
-      tagEn: 'SQLite + Files',
-      descZh: '数据与报告仅保存在本地磁盘目录。',
-      descEn: 'Keeps SQLite databases and reports on local disk.',
-    },
-    {
-      value: 'remote',
-      icon: <Cloud className="h-4 w-4" />,
-      titleZh: '强制云端 S3',
-      titleEn: 'Remote S3',
-      tagZh: 'R2 / OSS / COS',
-      tagEn: 'S3 Compatible',
-      descZh: '强制读写 Cloudflare R2 / S3 对象存储。',
-      descEn: 'Forces S3-compatible storage (R2, OSS, COS, S3).',
-    },
-  ]
-
-  const renderRemoteS3Content = () => (
-    <div className="space-y-5">
-      {/* Provider Quick-fill Chips */}
-      <div className="space-y-2.5">
-        <div className="text-sm font-medium text-[var(--text-secondary)]">
-          {t('常见 S3 服务商端点一键填入', 'Quick-Fill S3 Endpoint Templates')}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {S3_PROVIDERS.map((prov) => (
-            <Button
-              key={prov.id}
-              variant="outline"
-              size="xs"
-              onClick={() => handleApplyS3Provider(prov)}
-            >
-              <Cloud className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-              <span>{t(prov.labelZh, prov.labelEn)}</span>
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {/* S3 Fields */}
-      <div className="grid grid-cols-1 gap-4 @min-[40rem]/section:grid-cols-2">
-        <div className="space-y-1.5 @min-[40rem]/section:col-span-2">
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-            <span>{t('服务端点 (endpoint_url)', 'Endpoint URL (endpoint_url)')}</span>
-            <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-              S3_ENDPOINT_URL
-            </code>
-          </label>
-          <Input
-            value={remoteEndpoint}
-            onChange={(e) => setConfigValue(['storage', 'remote', 'endpoint_url'], e.target.value)}
-            placeholder="https://<account_id>.r2.cloudflarestorage.com"
-            className="font-mono text-sm"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-            <span>{t('存储桶名称 (bucket_name)', 'Bucket Name')}</span>
-            <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-              S3_BUCKET_NAME
-            </code>
-          </label>
-          <Input
-            value={remoteBucket}
-            onChange={(e) => setConfigValue(['storage', 'remote', 'bucket_name'], e.target.value)}
-            placeholder="trendradar-data"
-            className="font-mono text-sm"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-            <span>{t('区域 Region（可选）', 'Region (optional)')}</span>
-            <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-              S3_REGION
-            </code>
-          </label>
-          <Input
-            value={remoteRegion}
-            onChange={(e) => setConfigValue(['storage', 'remote', 'region'], e.target.value)}
-            placeholder="auto / us-east-1"
-            className="font-mono text-sm"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-            <span>{t('访问密钥 ID', 'Access Key ID')}</span>
-            <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-              S3_ACCESS_KEY_ID
-            </code>
-          </label>
-          <SecretInput
-            value={remoteAccessKey}
-            onChange={(v) => setConfigValue(['storage', 'remote', 'access_key_id'], v)}
-            placeholder="AKIA..."
-            envVar="S3_ACCESS_KEY_ID"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-            <span>{t('访问密钥', 'Secret Access Key')}</span>
-            <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-              S3_SECRET_ACCESS_KEY
-            </code>
-          </label>
-          <SecretInput
-            value={remoteSecretKey}
-            onChange={(v) => setConfigValue(['storage', 'remote', 'secret_access_key'], v)}
-            placeholder="••••••••••••••••"
-            envVar="S3_SECRET_ACCESS_KEY"
-          />
-        </div>
-      </div>
-
-      <div className="border-t border-[var(--border-default)] pt-3">
-        <SettingRow
-          label={t('云端保留天数 (retention_days)', 'Remote Retention Days')}
-          description={t(
-            '自动清理过期云端历史数据，0 为永久保留。',
-            'Prune remote archives older than N days (0 keeps forever).',
-          )}
-        >
-          <div className="flex items-center gap-2 @min-[40rem]/section:w-44">
-            <Input
-              type="number"
-              min={0}
-              max={3650}
-              value={Number.isFinite(remoteRetention) ? remoteRetention : 0}
-              onChange={(e) =>
-                setConfigValue(
-                  ['storage', 'remote', 'retention_days'],
-                  Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                )
-              }
-              className="font-mono text-right"
-            />
-            <span className="shrink-0 text-[13px] text-[var(--text-muted)]">
-              {remoteRetention === 0 ? t('永久', 'Forever') : t('天', 'days')}
-            </span>
-          </div>
-        </SettingRow>
-      </div>
-
-      {/* MCP / Local Remote Pull */}
-      <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)]/55 p-4 space-y-3.5">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <CloudDownload className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-primary)]" />
-            <div className="min-w-0 space-y-0.5">
-              <div className="text-sm font-semibold text-[var(--text-primary)]">
-                {t('MCP / 本地启动自动拉取 (storage.pull)', 'Auto-Pull Remote Data on Startup')}
-              </div>
-              <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
-                {t(
-                  '本地运行 MCP 时自动从 S3 同步最近 N 天数据库。',
-                  'Syncs recent N days from S3 on startup for local MCP.',
-                )}
-              </p>
-            </div>
-          </div>
-          <Switch
-            checked={pullEnabled}
-            onCheckedChange={(v) => setConfigValue(['storage', 'pull', 'enabled'], v)}
-            ariaLabel={t('启用启动时自动拉取云端数据', 'Enable startup pull from remote storage')}
-          />
-        </div>
-
-        <Collapsible open={pullEnabled}>
-          <CollapsibleContent className="tr-collapsible-content">
-            <div className="border-t border-[var(--border-default)] pt-3.5">
-              <SettingRow
-                label={t('拉取最近天数 (storage.pull.days)', 'Days to Pull')}
-                description={t(
-                  '启动时同步最近多少天云端数据库到本地。',
-                  'Number of recent days to pull down on startup.',
-                )}
-              >
-                <div className="flex items-center gap-2 @min-[40rem]/section:w-40">
-                  <Input
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={Number.isFinite(pullDays) ? pullDays : 7}
-                    onChange={(e) =>
-                      setConfigValue(
-                        ['storage', 'pull', 'days'],
-                        Math.max(1, Math.floor(Number(e.target.value) || 7)),
-                      )
-                    }
-                    className="font-mono text-right bg-[var(--bg-surface)]"
-                  />
-                  <span className="shrink-0 text-[13px] text-[var(--text-muted)]">
-                    {t('天', 'days')}
-                  </span>
-                </div>
-              </SettingRow>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      </div>
-    </div>
-  )
-
   return (
     <SectionShell
       sectionId="storage"
       stepNumber="STEP 06"
       title={t('存储与系统', 'Storage & System')}
       subtitle={t(
-        '设置运行时区、本地/云端存储策略与底层运维参数。',
-        'Set runtime timezone, local/cloud storage, and system tuning.',
+        '设置运行时区、PostgreSQL 存储与底层运维参数。',
+        'Set runtime timezone, PostgreSQL storage, and system tuning.',
       )}
       docSlug="storage"
       sourceFile="config.yaml"
@@ -597,90 +271,7 @@ export function StorageSystemSection() {
        * Card 2: Data Storage Strategy (storage)
        * ================================================================== */}
       <Card id="pro-anchor-storage" className="p-6 space-y-6">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-default)]">
-          <div className="flex items-center gap-2.5">
-            <Database className="h-5 w-5 text-[var(--brand-primary)]" />
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
-              {t('数据存储策略', 'Data Storage Strategy')}
-            </h2>
-          </div>
-          <code className="rounded-md bg-[var(--bg-muted)] px-2 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-            storage
-          </code>
-        </div>
-
-        {/* Storage Backend Single-Row Switcher + Progressive Summary */}
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-sm font-semibold text-[var(--text-primary)]">
-                {t('存储后端模式', 'Storage Backend')}
-              </span>
-              <code className="rounded bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                storage.backend
-              </code>
-              <InfoTooltip
-                content={t(
-                  '自动选择：GitHub Actions 配好 S3 时优先写云端，否则回退本地；选择远程云存储时将在下方展开 S3 / Cloudflare R2 配置。',
-                  'Auto prefers S3 in cloud workflows when configured and falls back to local SQLite; selecting Remote expands S3 / Cloudflare R2 settings below.',
-                )}
-              >
-                <button
-                  type="button"
-                  className="tr-focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--brand-primary)] cursor-help"
-                  aria-label={t('存储后端说明', 'Storage backend info')}
-                >
-                  <HelpCircle className="h-4 w-4" />
-                </button>
-              </InfoTooltip>
-            </div>
-
-            <div
-              role="tablist"
-              aria-label={t('存储后端模式切换', 'Storage backend selector')}
-              className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--border-default)] bg-[var(--bg-subtle)] p-1 @min-[36rem]/section:w-auto"
-            >
-              {backendOptions.map((opt) => {
-                const active = backend === opt.value
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setConfigValue(['storage', 'backend'], opt.value)}
-                    className={cn(
-                      'tr-focus-ring inline-flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-all cursor-pointer whitespace-nowrap',
-                      active
-                        ? 'bg-[var(--bg-surface)] font-semibold text-[var(--brand-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--brand-border)]'
-                        : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {opt.icon}
-                    <span className="truncate">{t(opt.titleZh, opt.titleEn)}</span>
-                    {active && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand-primary)]" />}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {(() => {
-            const activeOpt = backendOptions.find((o) => o.value === backend) ?? backendOptions[0]
-            return (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--bg-subtle)]/75 px-3 py-2 text-xs text-[var(--text-secondary)]">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Badge tone="brand">{t(activeOpt.tagZh, activeOpt.tagEn)}</Badge>
-                  <span>{t(activeOpt.descZh, activeOpt.descEn)}</span>
-                </div>
-                <code className="font-mono text-[11px] text-[var(--text-muted)]">
-                  {activeOpt.value}
-                </code>
-              </div>
-            )
-          })()}
-        </div>
-
+        <h3>PostgreSQL</h3>
         {/* Output Formats Row */}
         <div className="space-y-3 border-t border-[var(--border-default)] pt-5">
           <div className="text-sm font-semibold text-[var(--text-primary)]">
@@ -717,47 +308,6 @@ export function StorageSystemSection() {
           )}
 
           <div className="grid grid-cols-1 gap-3 @min-[36rem]/section:grid-cols-3">
-            {/* SQLite (Locked ON when true; re-enableable if manually set false in YAML) */}
-            <div
-              className={cn(
-                'flex items-center justify-between gap-3 rounded-xl border p-4 transition-colors',
-                formatSqlite
-                  ? 'border-[var(--border-default)] bg-[var(--bg-subtle)]/70'
-                  : 'border-red-500/50 bg-red-500/8',
-              )}
-            >
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Database className="h-4 w-4 text-[var(--brand-primary)] shrink-0" />
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">SQLite</span>
-                  {formatSqlite ? (
-                    <Badge tone="neutral">
-                      <Lock className="h-3 w-3" />
-                      <span>{t('锁定', 'Locked')}</span>
-                    </Badge>
-                  ) : (
-                    <Badge tone="danger">
-                      <span>{t('已误关 · 必开', 'Disabled · Req.')}</span>
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-[13px] text-[var(--text-muted)]">
-                  {formatSqlite
-                    ? t('主数据库不可关闭', 'Primary database')
-                    : t('点击右侧开关恢复启用', 'Click switch to re-enable')}
-                </p>
-              </div>
-              <Switch
-                checked={formatSqlite}
-                onCheckedChange={(v) => {
-                  if (v) setConfigValue(['storage', 'formats', 'sqlite'], true)
-                }}
-                disabled={formatSqlite}
-                ariaLabel={t('SQLite 主数据库开关', 'SQLite primary database toggle')}
-              />
-            </div>
-
-            {/* HTML */}
             <div
               className={cn(
                 'flex items-center justify-between gap-3 rounded-xl border p-4 transition-colors',
@@ -823,8 +373,8 @@ export function StorageSystemSection() {
             <SettingRow
               label={t('本地数据目录 (data_dir)', 'Local Data Directory')}
               description={t(
-                '存放数据库与报告文件的磁盘目录路径。',
-                'Disk directory for SQLite archives and reports.',
+                '存放报告文件的磁盘目录路径。',
+                'Disk directory for report files.',
               )}
             >
               <Input
@@ -864,49 +414,6 @@ export function StorageSystemSection() {
           </div>
         </div>
 
-        {/* Cloud S3 / R2 Progressive Disclosure: Expanded ONLY in remote mode; collapsed in auto & local */}
-        <div id="pro-anchor-storage-remote" className="scroll-mt-4 border-t border-[var(--border-default)] pt-5">
-          {backend === 'remote' ? (
-            <div className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-soft)]/35 p-5 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Cloud className="h-5 w-5 text-[var(--brand-primary)]" />
-                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    {t('云端对象存储（S3 / R2）与 MCP 数据拉取', 'Cloud Object Storage (S3 / R2) & MCP Pull')}
-                  </h3>
-                  <code className="rounded bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs text-[var(--text-muted)]">
-                    storage.remote
-                  </code>
-                </div>
-                <Badge tone="brand">
-                  {t('当前模式必填', 'Required in remote mode')}
-                </Badge>
-              </div>
-              {renderRemoteS3Content()}
-            </div>
-          ) : (
-            <AdvancedCollapsible
-              forceOpenSeq={visualFocusTarget?.anchor === 'pro-anchor-storage-remote' ? visualFocusTarget.seq : undefined}
-              sourceTarget={{ file: 'config.yaml', path: ['storage', 'remote'] }}
-              title={t('云端对象存储（S3 / R2）与 MCP 数据拉取', 'Cloud Object Storage (S3 / R2) & MCP Pull')}
-              description={
-                backend === 'auto'
-                  ? t(
-                      'auto 模式默认走本地；需同步 R2 / S3 或配置 MCP 拉取时展开',
-                      'Optional in auto mode; expand for S3 / R2 or MCP startup pull',
-                    )
-                  : t(
-                      '当前为纯本地模式；如需预填 S3 或 MCP 云端拉取可展开',
-                      'Local mode active; expand to pre-configure S3 or MCP pull',
-                    )
-              }
-              customizedCount={remoteConfiguredFields}
-              icon={<Cloud className="h-4 w-4" />}
-            >
-              {renderRemoteS3Content()}
-            </AdvancedCollapsible>
-          )}
-        </div>
       </Card>
 
       {/* ====================================================================

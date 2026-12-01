@@ -1,13 +1,14 @@
 """
 数据解析服务
 
-v2.0.0: 仅支持 SQLite 数据库，移除 TXT 文件支持
-新存储结构：output/{type}/{date}.db
+v2.0.0: 使用 PostgreSQL
+按类型及业务日期查询
 """
 
 import hashlib
 import re
-import sqlite3
+from trendradar.utils.publication_time import publication_labels
+from trendradar.storage.postgres import PostgresStorageBackend
 import sys
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
@@ -67,349 +68,27 @@ class ParserService:
             date = datetime.now()
         return date.strftime("%Y-%m-%d")
 
-    def _get_db_path(self, date: datetime = None, db_type: str = "news") -> Optional[Path]:
-        """
-        获取数据库文件路径
-
-        新结构：output/{type}/{date}.db
-
-        Args:
-            date: 日期对象，默认为今天
-            db_type: 数据库类型 ("news"、"rss" 或 "search")
-
-        Returns:
-            数据库文件路径，如果不存在则返回 None
-        """
-        date_str = self.get_date_folder_name(date)
-        db_path = self.project_root / "output" / db_type / f"{date_str}.db"
-        if db_path.exists():
-            return db_path
-        return None
-
-    def _read_from_sqlite(
-        self,
-        date: datetime = None,
-        platform_ids: Optional[List[str]] = None,
-        db_type: str = "news"
-    ) -> Optional[Tuple[Dict, Dict, Dict]]:
-        """
-        从 SQLite 数据库读取数据
-
-        Args:
-            date: 日期对象，默认为今天
-            platform_ids: 平台/Feed/主题 ID 列表，None 表示全部
-            db_type: 数据库类型 ("news"、"rss" 或 "search")
-
-        Returns:
-            (all_titles, id_to_name, all_timestamps) 元组，如果数据库不存在返回 None
-        """
-        db_path = self._get_db_path(date, db_type)
-        if db_path is None:
+    def _read_from_postgres(self, date, platform_ids, db_type):
+        store = PostgresStorageBackend()
+        day = self.get_date_folder_name(date)
+        data = {"news": store.get_today_all_data, "rss": store.get_rss_data,
+                "search": store.get_search_data}[db_type](day)
+        if data is None:
             return None
-
-        all_titles = {}
-        id_to_name = {}
-        all_timestamps = {}
-
-        try:
-            conn = sqlite3.connect(str(db_path))
-            conn.row_factory = sqlite3.Row
-            cursor = conn.cursor()
-
-            if db_type == "news":
-                return self._read_news_from_sqlite(cursor, platform_ids, all_titles, id_to_name, all_timestamps)
-            elif db_type == "rss":
-                return self._read_rss_from_sqlite(cursor, platform_ids, all_titles, id_to_name, all_timestamps)
-            elif db_type == "search":
-                return self._read_search_from_sqlite(cursor, platform_ids, all_titles, id_to_name, all_timestamps)
-
-        except Exception as e:
-            print(f"Warning: 从 SQLite 读取数据失败: {e}", file=sys.stderr)
-            return None
-        finally:
-            if 'conn' in locals():
-                conn.close()
-
-    def _read_news_from_sqlite(
-        self,
-        cursor,
-        platform_ids: Optional[List[str]],
-        all_titles: Dict,
-        id_to_name: Dict,
-        all_timestamps: Dict
-    ) -> Optional[Tuple[Dict, Dict, Dict]]:
-        """从热榜数据库读取数据"""
-        # 检查表是否存在
-        cursor.execute("""
-            SELECT name FROM sqlite_master
-            WHERE type='table' AND name='news_items'
-        """)
-        if not cursor.fetchone():
-            return None
-
-        # 构建查询
-        if platform_ids:
-            placeholders = ','.join(['?' for _ in platform_ids])
-            query = f"""
-                SELECT n.id, n.platform_id, p.name as platform_name, n.title,
-                       n.rank, n.url, n.mobile_url,
-                       n.first_crawl_time, n.last_crawl_time, n.crawl_count
-                FROM news_items n
-                LEFT JOIN platforms p ON n.platform_id = p.id
-                WHERE n.platform_id IN ({placeholders})
-            """
-            cursor.execute(query, platform_ids)
-        else:
-            cursor.execute("""
-                SELECT n.id, n.platform_id, p.name as platform_name, n.title,
-                       n.rank, n.url, n.mobile_url,
-                       n.first_crawl_time, n.last_crawl_time, n.crawl_count
-                FROM news_items n
-                LEFT JOIN platforms p ON n.platform_id = p.id
-            """)
-
-        rows = cursor.fetchall()
-
-        # 收集所有 news_item_id 用于查询历史排名
-        news_ids = [row['id'] for row in rows]
-        rank_history_map = {}
-
-        if news_ids:
-            placeholders = ",".join("?" * len(news_ids))
-            cursor.execute(f"""
-                SELECT news_item_id, rank FROM rank_history
-                WHERE news_item_id IN ({placeholders})
-                ORDER BY news_item_id, crawl_time
-            """, news_ids)
-
-            for rh_row in cursor.fetchall():
-                news_id = rh_row['news_item_id']
-                rank = rh_row['rank']
-                if news_id not in rank_history_map:
-                    rank_history_map[news_id] = []
-                rank_history_map[news_id].append(rank)
-
-        for row in rows:
-            news_id = row['id']
-            platform_id = row['platform_id']
-            platform_name = row['platform_name'] or platform_id
-            title = row['title']
-
-            if platform_id not in id_to_name:
-                id_to_name[platform_id] = platform_name
-
-            if platform_id not in all_titles:
-                all_titles[platform_id] = {}
-
-            ranks = rank_history_map.get(news_id, [row['rank']])
-
-            all_titles[platform_id][title] = {
-                "ranks": ranks,
-                "url": row['url'] or "",
-                "mobileUrl": row['mobile_url'] or "",
-                "first_time": row['first_crawl_time'] or "",
-                "last_time": row['last_crawl_time'] or "",
-                "count": row['crawl_count'] or 1,
-            }
-
-        # 获取抓取时间作为 timestamps
-        cursor.execute("""
-            SELECT crawl_time, created_at FROM crawl_records
-            ORDER BY crawl_time
-        """)
-        for row in cursor.fetchall():
-            crawl_time = row['crawl_time']
-            created_at = row['created_at']
-            try:
-                ts = datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S").timestamp()
-            except (ValueError, TypeError):
-                ts = datetime.now().timestamp()
-            all_timestamps[f"{crawl_time}.db"] = ts
-
-        if not all_titles:
-            return None
-
-        return (all_titles, id_to_name, all_timestamps)
-
-    def _read_rss_from_sqlite(
-        self,
-        cursor,
-        feed_ids: Optional[List[str]],
-        all_items: Dict,
-        id_to_name: Dict,
-        all_timestamps: Dict
-    ) -> Optional[Tuple[Dict, Dict, Dict]]:
-        """从 RSS 数据库读取数据"""
-        # 检查表是否存在
-        cursor.execute("""
-            SELECT name FROM sqlite_master
-            WHERE type='table' AND name='rss_items'
-        """)
-        if not cursor.fetchone():
-            return None
-
-        # 构建查询
-        if feed_ids:
-            placeholders = ','.join(['?' for _ in feed_ids])
-            query = f"""
-                SELECT i.id, i.feed_id, f.name as feed_name, i.title,
-                       i.url, i.published_at, i.summary, i.author,
-                       i.first_crawl_time, i.last_crawl_time, i.crawl_count
-                FROM rss_items i
-                LEFT JOIN rss_feeds f ON i.feed_id = f.id
-                WHERE i.feed_id IN ({placeholders})
-                ORDER BY i.published_at DESC
-            """
-            cursor.execute(query, feed_ids)
-        else:
-            cursor.execute("""
-                SELECT i.id, i.feed_id, f.name as feed_name, i.title,
-                       i.url, i.published_at, i.summary, i.author,
-                       i.first_crawl_time, i.last_crawl_time, i.crawl_count
-                FROM rss_items i
-                LEFT JOIN rss_feeds f ON i.feed_id = f.id
-                ORDER BY i.published_at DESC
-            """)
-
-        rows = cursor.fetchall()
-
-        for row in rows:
-            feed_id = row['feed_id']
-            feed_name = row['feed_name'] or feed_id
-            title = row['title']
-
-            if feed_id not in id_to_name:
-                id_to_name[feed_id] = feed_name
-
-            if feed_id not in all_items:
-                all_items[feed_id] = {}
-
-            all_items[feed_id][title] = {
-                "url": row['url'] or "",
-                "published_at": row['published_at'] or "",
-                "summary": row['summary'] or "",
-                "author": row['author'] or "",
-                "first_time": row['first_crawl_time'] or "",
-                "last_time": row['last_crawl_time'] or "",
-                "count": row['crawl_count'] or 1,
-            }
-
-        # 获取抓取时间
-        cursor.execute("""
-            SELECT crawl_time, created_at FROM rss_crawl_records
-            ORDER BY crawl_time
-        """)
-        for row in cursor.fetchall():
-            crawl_time = row['crawl_time']
-            created_at = row['created_at']
-            try:
-                ts = datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S").timestamp()
-            except (ValueError, TypeError):
-                ts = datetime.now().timestamp()
-            all_timestamps[f"{crawl_time}.db"] = ts
-
-        if not all_items:
-            return None
-
-        return (all_items, id_to_name, all_timestamps)
-
-    def _read_search_from_sqlite(
-        self,
-        cursor,
-        topic_ids: Optional[List[str]],
-        all_items: Dict,
-        id_to_name: Dict,
-        all_timestamps: Dict
-    ) -> Optional[Tuple[Dict, Dict, Dict]]:
-        """从联网搜索数据库读取数据"""
-        # 检查表是否存在
-        cursor.execute("""
-            SELECT name FROM sqlite_master
-            WHERE type='table' AND name='search_items'
-        """)
-        if not cursor.fetchone():
-            return None
-
-        # 构建查询
-        if topic_ids:
-            placeholders = ','.join(['?' for _ in topic_ids])
-            query = f"""
-                SELECT i.id, i.topic_id, t.name as topic_name, i.title,
-                       i.url, i.query, i.provider, i.snippet, i.summary,
-                       i.site_name, i.published_at, i.score, i.raw_score,
-                       i.authority, i.first_crawl_time, i.last_crawl_time,
-                       i.crawl_count
-                FROM search_items i
-                LEFT JOIN search_topics t ON i.topic_id = t.id
-                WHERE i.topic_id IN ({placeholders})
-                ORDER BY i.score DESC, i.published_at DESC
-            """
-            cursor.execute(query, topic_ids)
-        else:
-            cursor.execute("""
-                SELECT i.id, i.topic_id, t.name as topic_name, i.title,
-                       i.url, i.query, i.provider, i.snippet, i.summary,
-                       i.site_name, i.published_at, i.score, i.raw_score,
-                       i.authority, i.first_crawl_time, i.last_crawl_time,
-                       i.crawl_count
-                FROM search_items i
-                LEFT JOIN search_topics t ON i.topic_id = t.id
-                ORDER BY i.score DESC, i.published_at DESC
-            """)
-
-        rows = cursor.fetchall()
-
-        for row in rows:
-            topic_id = row['topic_id']
-            topic_name = row['topic_name'] or topic_id
-            title = row['title']
-
-            if topic_id not in id_to_name:
-                id_to_name[topic_id] = topic_name
-
-            if topic_id not in all_items:
-                all_items[topic_id] = {}
-
-            if title not in all_items[topic_id]:
-                all_items[topic_id][title] = {
-                    "url": row['url'] or "",
-                    "query": row['query'] or "",
-                    "provider": row['provider'] or "",
-                    "snippet": row['snippet'] or "",
-                    "summary": row['summary'] or "",
-                    "site_name": row['site_name'] or "",
-                    "published_at": row['published_at'] or "",
-                    "score": float(row['score']) if row['score'] is not None else 0.0,
-                    "raw_score": float(row['raw_score']) if row['raw_score'] is not None else 0.0,
-                    "authority": int(row['authority']) if row['authority'] is not None else -1,
-                    "first_time": row['first_crawl_time'] or "",
-                    "last_time": row['last_crawl_time'] or "",
-                    "count": int(row['crawl_count']) if row['crawl_count'] is not None else 1,
-                }
-
-        # 获取抓取时间
-        cursor.execute("""
-            SELECT name FROM sqlite_master
-            WHERE type='table' AND name='search_crawl_records'
-        """)
-        if cursor.fetchone():
-            cursor.execute("""
-                SELECT crawl_time, created_at FROM search_crawl_records
-                ORDER BY crawl_time
-            """)
-            for row in cursor.fetchall():
-                crawl_time = row['crawl_time']
-                created_at = row['created_at']
-                try:
-                    ts = datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S").timestamp()
-                except (ValueError, TypeError):
-                    ts = datetime.now().timestamp()
-                all_timestamps[f"{crawl_time}.db"] = ts
-
-        if not all_items:
-            return None
-
-        return (all_items, id_to_name, all_timestamps)
+        titles, names = {}, {}
+        for sid, items in data.items.items():
+            if platform_ids and sid not in platform_ids:
+                continue
+            names[sid] = data.id_to_name.get(sid, sid)
+            titles[sid] = {}
+            for item in items:
+                values = item.to_dict()
+                if db_type != "news":
+                    values.update(publication_labels(item.published_at_raw or item.published_at, item.published_timezone))
+                values["mobileUrl"] = values.pop("mobile_url", "")
+                titles[sid].setdefault(item.title, values)
+        times = {store._clock(t): t.timestamp() for t in store.crawl_instants(day, db_type)}
+        return (titles, names, times) if titles else None
 
     def read_all_titles_for_date(
         self,
@@ -442,7 +121,7 @@ class ParserService:
         if cached:
             return cached
 
-        result = self._read_from_sqlite(date, platform_ids, db_type)
+        result = self._read_from_postgres(date, platform_ids, db_type)
         if result:
             self.cache.set(cache_key, result)
             return result
@@ -779,17 +458,7 @@ class ParserService:
         Returns:
             日期字符串列表（YYYY-MM-DD 格式，降序排列）
         """
-        db_dir = self.project_root / "output" / db_type
-        if not db_dir.exists():
-            return []
-
-        dates = []
-        for db_file in db_dir.glob("*.db"):
-            date_match = re.match(r'(\d{4}-\d{2}-\d{2})\.db$', db_file.name)
-            if date_match:
-                dates.append(date_match.group(1))
-
-        return sorted(dates, reverse=True)
+        return sorted(PostgresStorageBackend().available_dates(db_type), reverse=True)
 
     def get_available_date_range(self, db_type: str = "news") -> Tuple[Optional[datetime], Optional[datetime]]:
         """

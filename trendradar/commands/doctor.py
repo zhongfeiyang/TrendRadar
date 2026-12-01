@@ -163,27 +163,9 @@ def _check_with_config(results: List[Tuple[str, str, str]], config: Dict) -> Non
 
     # 7) 存储配置检查
     try:
-        storage_cfg = config.get("STORAGE", {})
-        backend = storage_cfg.get("BACKEND", "auto")
-        remote = storage_cfg.get("REMOTE", {})
-        missing_remote_keys = [
-            k for k in ("BUCKET_NAME", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY", "ENDPOINT_URL")
-            if not remote.get(k)
-        ]
-
-        if backend == "remote" and missing_remote_keys:
-            _record_result(
-                results, "fail", "存储配置",
-                f"remote 模式缺少配置: {', '.join(missing_remote_keys)}"
-            )
-        elif backend == "auto" and os.environ.get("GITHUB_ACTIONS") == "true" and missing_remote_keys:
-            _record_result(
-                results, "warn", "存储配置",
-                "GitHub Actions + auto 模式未完整配置远程存储，可能导致数据丢失"
-            )
-        else:
-            sm = AppContext(config).get_storage_manager()
-            _record_result(results, "pass", "存储配置", f"当前后端: {sm.backend_name}")
+        sm = AppContext(config).get_storage_manager()
+        sm.get_backend().available_dates("news")
+        _record_result(results, "pass", "存储配置", f"当前后端: {sm.backend_name}")
     except Exception as e:
         _record_result(results, "fail", "存储配置", f"检查失败: {e}")
 
